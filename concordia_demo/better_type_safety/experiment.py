@@ -1,6 +1,6 @@
 # see https://console.anthropic.com/workbench/f24f7f0c-6ab0-45f8-a0fd-b350cac41dd7
 
-from typing import Dict, Literal, Mapping, Type, TypeVar, Union, TypedDict, Dict
+from typing import Any, Dict, Literal, Mapping, Type, TypeVar, Union, TypedDict, Dict
 from dataclasses import dataclass
 
 import collections
@@ -371,3 +371,71 @@ class SaferEntityAgent(entity_agent.EntityAgent):
             for component_name, value in results.items():
                 self._cache_phase_value(component_name, phase, value)
         return results
+
+
+# New version
+
+from typing import TypeVar, Generic, TypedDict, Dict
+
+# Generic type for component dependencies
+D = TypeVar("D", bound=Dict[str, type["SafeContextComponent"]])
+
+
+# Type functions to construct phase result types
+def PhaseResults(dependencies: D) -> TypedDict:
+    return TypedDict("PhaseResults", {name: str for name in dependencies.keys()})
+
+
+def PhasesUpTo(phase: Phase, dependencies: D) -> TypedDict:
+    return TypedDict(
+        "PhasesUpTo",
+        {p.name.lower(): PhaseResults(dependencies) for p in Phase if p <= phase},
+    )
+
+
+class SafeContextComponent(Generic[D]):
+    dependencies: D
+
+    def pre_act(
+        self,
+        action_spec: ActionSpec,
+        prev_phases: ReturnType[PhasesUpTo[Phase.PRE_ACT, D]],
+    ) -> str: ...
+
+    def post_act(
+        self,
+        action_attempt: str,
+        prev_phases: ReturnType[PhasesUpTo[Phase.POST_ACT, D]],
+    ) -> str: ...
+
+
+# Usage remains the same
+class MyComponentDeps(TypedDict):
+    memory: SafeContextComponent
+    component_b: SafeContextComponent
+
+
+class MyComponent(SafeContextComponent[MyComponentDeps]):
+    dependencies = {"memory": MemoryComponent, "component_b": ComponentB}
+
+
+# #
+
+T = TypeVar("T")
+
+D = TypeVar("D", bound=TypedDict("Dependencies", T ) )
+
+def get_dependencies_type(dependencies: Dict[str, Any] ):
+    # Make a typed dict Type with keys the same as dependencies and values equal to SafeComponent
+
+
+def get_dependencies_type(dependencies: Dict[str, Any]) -> Type[TypedDict]:
+   spec =  dict([(key, SafeComponent)  for key in dependencies.keys() ])
+
+   return TypedDict('Dependencies', spec)
+
+# Usage:
+deps = {'memory': MemoryComponent, 'foo': FooComponent}
+DepsType = get_dependencies_type(deps)
+
+
